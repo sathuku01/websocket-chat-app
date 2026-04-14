@@ -1,8 +1,7 @@
 package internal
-package internal
 
 import (
-	"json"	
+	"encoding/json"	
 	
 	"github.com/gorilla/websocket"
 )
@@ -36,7 +35,7 @@ func (c *Client ) read() {
 		jsonMsg, err := json.Marshal(outgoing)
 
 		if err != nil {
-			Printf("Error marshalling to json")
+			println("Error marshalling to json")
 			continue
 		}
 		c.Room.forward <- jsonMsg
@@ -48,7 +47,7 @@ func (c *Client) write() {
 	defer c.Socket.Close()
 
 	for message := range c.Recieve {
-		err := Socket.WriteMessage(websocket.TextMessage, message)
+		err := c.Socket.WriteMessage(websocket.TextMessage, message)
 		if err != nil {
 			return
 		}

@@ -1,4 +1,3 @@
-package cmd
 package main
 
 import (
@@ -10,6 +9,8 @@ import (
 	"sync"
 	"text/template"
 	"time"
+
+	ca "chatapp/internal"
 )
 
 type templateHandler struct {
@@ -22,7 +23,7 @@ type templateHandler struct {
 
 func (t *templateHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	t.once.Do(func() {
-		t.templ = template.Must(template.ParseFiles(filepath.Join("templates", t.filename)))
+		t.templ = template.Must(template.ParseFiles(filepath.Join("./templates", t.filename)))
 	})
 
 	t.templ.Execute(w, r)
@@ -45,7 +46,7 @@ func main() {
 			http.Error(w, "Room name required", http.StatusBadRequest)
 			return
 		}
-		realRoom := getRoom(roomName)
+		realRoom := ca.GetRoom(roomName)
 		realRoom.ServeHTTP(w, r)
 	})
 

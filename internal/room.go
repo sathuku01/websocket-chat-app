@@ -1,14 +1,19 @@
 package internal
-package internal
 
 import (
+	"fmt"
+	"log"
+	"math/rand"
+	"net/http"
+	"sync"
 
+	"github.com/gorilla/websocket"
 
 )
 
 type Room struct {
 	//map storing clients in the room
-	cliens map[*Client]bool
+	clients map[*Client]bool
 
 	//channel for clients joining the room
 	join chan *Client
@@ -16,6 +21,7 @@ type Room struct {
 	leave chan *Client
 	//channel that forwards incomming messages to other clients
 	forward chan[]byte
+
 }
 
 // Initialize an instance of Room 
@@ -24,21 +30,21 @@ func newRoom() *Room {
 		forward: make(chan []byte),
 		join:    make(chan *Client),
 		leave:   make(chan *Client),
-		Client: make(map[*Client]bool),
+		clients: make(map[*Client]bool),
 	}
 }
 // Dispatches concurrent messages
-func (r *room) run() {
+func (r *Room) run() {
 	for {
 		select {
 		case client := <-r.join:
-			r.Client[client] = true
+			r.clients[client] = true
 		case client := <-r.leave:
-			delete(r.Client, client)
-			close(client.receive)
+			delete(r.clients, client)
+			close(client.Recieve)
 		case msg := <-r.forward:
-			for client := range r.Client {
-				client.receive <- msg
+			for client := range r.clients {
+				client.Recieve <- msg
 			}
 		}
 	}
@@ -51,17 +57,17 @@ const (
 
 var upgrader = &websocket.Upgrader{ReadBufferSize: socketBufferSize, WriteBufferSize: socketBufferSize}
 
-var rooms = make(map[string]*room)
+var rooms = make(map[string]*Room)
 var mu sync.Mutex
 
-func getRoom(name string ) *Room {
+func GetRoom(name string ) *Room {
 	mu.Lock()
 	defer mu.Unlock()
 	if r, ok := rooms[name]; ok {
 		return r
 	}
 
-	r := newRoom
+	r := newRoom()
 	rooms[name] = r
 	go r.run()
 	return r
@@ -74,7 +80,7 @@ func (r *Room) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	realRoom := getRoom(roomName)
+	realRoom := GetRoom(roomName)
 	socket, err := upgrader.Upgrade(w, req, nil)
 	if err != nil {
 		log.Println("Upgrade Error: ", err)
@@ -90,6 +96,6 @@ func (r *Room) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 
 	realRoom.join <- client
 	defer func(){ realRoom.leave <- client } ()
-	go client.writer()
+	go client.write()
 	client.read()
 }
